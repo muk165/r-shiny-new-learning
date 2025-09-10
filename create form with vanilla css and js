@@ -1,0 +1,125 @@
+library(shiny)
+library(bslib)
+
+
+replies_names <- c(
+  markdown("Teach them about `ctrl + shift + F10`."),
+  "Set their computer on fire.",
+  "Do nothing.",
+  "Run for your life."
+)
+
+replies_values <- c(
+  'teach',
+  'fire',
+  'nothing',
+  'run'
+)
+
+replies_correct_values <- c(
+  'teach',
+  'fire',
+  'run'
+)
+
+ui <- page_fluid(
+  theme = bs_theme(primary = '#404040'),
+  includeCSS('www/styles_recordings.css'),
+  shinyjs::useShinyjs(),
+  div(
+    div(
+      h1(
+        'A silly little quiz',
+        class = 'd-flex m-auto pt-4',
+        style = 'width: fit-content'
+      )
+    ),
+    div(
+      class = 'p-4',
+      div(
+        class = 'm-auto w-75 p-4 rounded shadow-lg',
+        style = htmltools::css(
+          outline = '1px solid black',
+          min_width = '300px',
+          max_width = '500px'
+        ),
+        markdown(
+          "What is the correct response when you look into someone's R code and see `rm(list = ls())`?"
+        ),
+        div(
+          id = 'reply_area',
+          shinyWidgets::checkboxGroupButtons(
+            inputId = "reply_answer",
+            label = NULL,
+            choiceNames = replies_names,
+            choiceValues = replies_values,
+            direction = "vertical",
+            width = '100%'
+          ),
+        ),
+        div(
+          class = 'd-flex',
+          actionButton(
+            'btn_check',
+            'Check answers',
+            class = 'ms-auto'
+          )
+        )
+      )
+    )
+  )
+)
+
+server <- function(input, output, session) {
+  observe({
+    if (!isTruthy(input$reply_answer)) {
+      showNotification(
+        'Pick at least one answer.',
+        type = 'error'
+      )
+    }
+
+    req(isTruthy(input$reply_answer))
+
+    correct_number_of_replies <- (length(input$reply_answer) ==
+                                    length(replies_correct_values))
+    all_correct_answers <- correct_number_of_replies &&
+      all(
+        sort(input$reply_answer) == sort(replies_correct_values)
+      )
+    if (all_correct_answers) {
+      shinyWidgets::show_alert(
+        title = 'HOOORAY!',
+        text = 'Yes, you answered everything correctly.',
+        type = 'success'
+      )
+    } else {
+      shinyWidgets::show_alert(
+        title = 'Oh no!',
+        text = 'This is not the (fully) correct answer.',
+        type = 'error'
+      )
+    }
+
+    class_replies <- ifelse(
+      replies_values %in% replies_correct_values,
+      'correct_reply',
+      'incorrect_reply'
+    )
+    label_command_replies <- glue::glue(
+      "labels[{seq_along(class_replies) - 1}].classList.add('{class_replies}');",
+    ) |>
+      stringr::str_flatten()
+
+    shinyjs::runjs(
+      paste0(
+        "var labels = document.querySelectorAll('label.btn.checkbtn');",
+        label_command_replies,
+        collapse = ''
+      )
+    )
+  }) |>
+    bindEvent(input$btn_check)
+}
+
+shinyApp(ui, server) |> print()
