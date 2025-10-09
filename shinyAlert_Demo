@@ -1,0 +1,78 @@
+library(shiny)
+library(shinyalert)
+library(DT)
+library(bslib)
+
+data <- data.frame(x = rnorm(10), y = rnorm(10))
+
+# Define UI
+ui <- page_sidebar(
+  title = "Data Download App",
+  
+  # Sidebar with download button
+  sidebar = sidebar(
+    h4("Data Controls"),
+    actionButton("cap_download", 
+                "Download Data", 
+                class = "btn-primary",
+                style = "width: 100%;")
+  ),
+  
+  # Main panel with data table
+  card(
+    card_header("Data Preview"),
+    DT::dataTableOutput("cap_table")
+  )
+)
+
+# Define server logic
+server <- function(input, output) {
+  
+  # Render data table
+  output$cap_table <- DT::renderDataTable(
+    data,
+    options = list(pageLength = 10)
+  )
+  
+  # Handle download button click with confirmation dialog
+  observeEvent(input$cap_download, {
+    shinyalert(
+      title = "Pump the breaks!", 
+      text = "Did you get approval for data use from the data owners?",
+      type = "warning", 
+      closeOnClickOutside = TRUE, 
+      showCancelButton = TRUE, 
+      inputId = "cap_download_btn",
+      showConfirmButton = TRUE, 
+      confirmButtonText = "Yes", 
+      cancelButtonText = "No"
+    )
+  })
+  
+  # Handle confirmation dialog response
+  observeEvent(input$cap_download_btn, {
+    if(input$cap_download_btn == TRUE) {
+      showModal(
+        modalDialog(
+          downloadButton("cap_dwnld", "Download CSV", class = "btn-success"), 
+          footer = NULL, 
+          easyClose = TRUE, 
+          size = "s",
+          title = "Download Ready"
+        )
+      )
+    }
+  })
+  
+  # Handle actual file download
+  output$cap_dwnld <- downloadHandler(
+    filename = function() {"sample_data.csv"},
+    content = function(fname) {
+      removeModal()
+      write.csv(data, fname, row.names = FALSE)
+    }
+  )
+}
+
+# Run the application
+shinyApp(ui = ui, server = server)
